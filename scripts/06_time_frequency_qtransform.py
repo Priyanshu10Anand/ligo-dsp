@@ -23,7 +23,7 @@ M2_DET = 32.0
 
 
 def resolve_paths():
-    """Resolve data/ and figures/ directories relative to project root."""
+    # Resolve data/ and figures/ directories relative to project root.
     current_file = Path(__file__).resolve()
     project_root = (
         current_file.parent.parent
@@ -37,7 +37,7 @@ def resolve_paths():
 
 
 def load_strain(filepath):
-    """Read cached HDF5 strain time series and sampling interval."""
+    # Read cached HDF5 strain time series and sampling interval.
     with h5py.File(filepath, "r") as f:
         strain = f["strain/Strain"][:]
         gps_start = f["strain/Strain"].attrs["Xstart"]
@@ -46,8 +46,8 @@ def load_strain(filepath):
     return time, strain, dt
 
 
-def whiten_and_condition(strain, dt, f_low=35.0, f_high=350.0, seg_duration=4.0):
-    """Steps 2 & 3: Whiten via Welch PSD, then apply zero-phase bandpass and notch filters."""
+def whiten_and_condition(strain, dt, f_low = 35.0, f_high = 350.0, seg_duration = 4.0):
+    # Steps 2 & 3: Whiten via Welch PSD, then apply zero-phase bandpass and notch filters.
     fs = 1.0 / dt
     nperseg = int(seg_duration * fs)
     freqs_psd, psd = welch(
@@ -106,9 +106,8 @@ def compute_matched_filter_snr(strain, dt, freqs_psd, psd, f_low = 35.0, f_high 
     template[active] = amp * tukey(len(amp), alpha=0.15) * np.cos(phi)
     template = np.roll(template, -int(round(tau_start / dt)))
 
-    # Complex Wiener matched filter in frequency domain
     # Complex Wiener matched filter in physical continuous Fourier units
-    full_freqs = np.fft.fftfreq(n_samples, d=dt)
+    full_freqs = np.fft.fftfreq(n_samples, d = dt)
     data_fft = np.fft.fft(strain) * dt
     tmpl_fft = np.fft.fft(template) * dt
     full_psd = np.interp(np.abs(full_freqs), freqs_psd, psd)
@@ -155,7 +154,7 @@ def compute_q_transform(white_strain, dt, f_min = 24.0, f_max = 400.0, n_bins = 
         q_energy[idx, :] = np.abs(w_time) ** 2
 
     # Normalize each frequency row by its median background energy (median -> 1.0)
-    row_medians = np.median(q_energy, axis=1, keepdims=True)
+    row_medians = np.median(q_energy, axis = 1, keepdims = True)
     normalized_energy = q_energy / np.maximum(row_medians, 1e-12)
     return f_grid, normalized_energy
 
@@ -192,7 +191,7 @@ def main():
     delay_ms = (time_h1[idx_h1] - time_l1[idx_l1]) * 1000.0
 
     # 5. Build 4-panel publication validation dashboard
-    fig = plt.figure(figsize=(13, 10), constrained_layout=True)
+    fig = plt.figure(figsize = (13, 10), constrained_layout = True)
     gs = fig.add_gridspec(3, 2)
 
     ax1 = fig.add_subplot(gs[0, 0])   # Top-left: H1 Q-Transform Spectrogram
@@ -211,7 +210,7 @@ def main():
     ax1.set_yscale("log")
     ax1.set_yticks([32, 64, 128, 256])
     ax1.get_yaxis().set_major_formatter(plt.ScalarFormatter())
-    ax1.get_yaxis().set_minor_formatter(plt.NullFormatter())  # <-- Add here
+    ax1.get_yaxis().set_minor_formatter(plt.NullFormatter())
     ax1.set_ylabel("Frequency [Hz]")
     ax1.set_xlabel("Time from Merger [s]")
     ax1.set_title("A. LIGO Hanford (H1): Q-Transform Chirp Track")

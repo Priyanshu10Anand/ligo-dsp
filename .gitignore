@@ -1,0 +1,17 @@
+# Python & virtual environments
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+.pytest_cache/
+
+# Raw GWOSC HDF5 telemetry (~4 MB each, auto-downloaded by Step 1)
+data/*.hdf5
+data/*.h5
+
+# OS & editor metadata
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
