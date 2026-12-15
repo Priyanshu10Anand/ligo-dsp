@@ -61,11 +61,14 @@ def whiten_and_condition(strain, dt, f_low = 35.0, f_high = 350.0, seg_duration 
 
     n_samples = len(strain)
     freqs_fft = np.fft.rfftfreq(n_samples, d=dt)
+    strain = strain - np.mean(strain)  # remove DC offset before the FFT
     strain_fft = np.fft.rfft(strain)
     psd_interp = np.interp(freqs_fft, freqs_psd, psd)
 
     asd = np.sqrt(psd_interp / (2.0 * dt))
-    white_strain = np.fft.irfft(strain_fft / asd, n = n_samples)
+    white_fft = strain_fft / asd
+    white_fft[0] = 0.0  # DC bin carries no signal; its ASD is leakage-dominated
+    white_strain = np.fft.irfft(white_fft, n = n_samples)
 
     # Zero-phase Butterworth bandpass + 60 Hz harmonics notch filtering
     sos_bp = butter(N = 4, Wn = [f_low, f_high], btype = "bandpass", fs = fs, output = "sos")

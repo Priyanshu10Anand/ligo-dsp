@@ -75,8 +75,8 @@ def main():
     print(f"Sampling interval (dt): {dt:.6e} s ({1.0/dt:.0f} Hz)")
     print(f"Total samples recorded: {len(strain_h1)} points (~{len(strain_h1)*dt:.1f} s)")
     print(f"Time span (GPS):        {time_h1[0]:.2f} to {time_h1[-1]:.2f}")
-    print(f"H1 Raw RMS Strain:      {np.std(strain_h1):.3e}")
-    print(f"L1 Raw RMS Strain:      {np.std(strain_l1):.3e}")
+    print(f"H1 Raw Mean / Std:      {np.mean(strain_h1):.3e} / {np.std(strain_h1):.3e}")
+    print(f"L1 Raw Mean / Std:      {np.mean(strain_l1):.3e} / {np.std(strain_l1):.3e}")
 
     # 3. Time alignment centered around the merger event
     t_rel_h1 = time_h1 - GPS_MERGER

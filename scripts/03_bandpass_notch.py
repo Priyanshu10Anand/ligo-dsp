@@ -53,11 +53,13 @@ def whiten_strain(strain, dt, seg_duration=4.0):
 
     n_samples = len(strain)
     freqs_fft = np.fft.rfftfreq(n_samples, d=dt)
+    strain = strain - np.mean(strain)  # remove DC offset before the FFT
     strain_fft = np.fft.rfft(strain)
     psd_interp = np.interp(freqs_fft, freqs_psd, psd)
 
     asd = np.sqrt(psd_interp / (2.0 * dt))
     white_fft = strain_fft / asd
+    white_fft[0] = 0.0  # DC bin carries no signal; its ASD is leakage-dominated
     return np.fft.irfft(white_fft, n=n_samples)
 
 

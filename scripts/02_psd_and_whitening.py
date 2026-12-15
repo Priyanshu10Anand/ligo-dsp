@@ -60,7 +60,8 @@ def compute_psd_and_whiten(strain, dt, seg_duration=4.0):
         scaling = "density",
     )
 
-    # 2. Compute discrete real FFT of the full 32-second time series
+    # 2. Remove the DC offset, then compute the discrete real FFT of the 32-second series
+    strain = strain - np.mean(strain)
     n_samples = len(strain)
     freqs_fft = np.fft.rfftfreq(n_samples, d=dt)
     strain_fft = np.fft.rfft(strain)
@@ -72,6 +73,7 @@ def compute_psd_and_whiten(strain, dt, seg_duration=4.0):
     # Scaling factor sqrt(2 * dt) preserves unit variance (sigma = 1) in time domain
     asd = np.sqrt(psd_interp / (2.0 * dt))
     white_fft = strain_fft / asd
+    white_fft[0] = 0.0  # DC bin carries no signal; its ASD is leakage-dominated
 
     # 5. Inverse FFT back to whitened time series
     white_strain = np.fft.irfft(white_fft, n=n_samples)
@@ -95,6 +97,8 @@ def main():
     valid_mask = (time_h1 >= time_h1[0] + 2.0) & (time_h1 <= time_h1[-1] - 2.0)
 
     print("\n--- Whitening Verification ---")
+    print(f"H1 Whitened Mean (target ~0.0):      {np.mean(white_h1[valid_mask]):.4f} sigma")
+    print(f"L1 Whitened Mean (target ~0.0):      {np.mean(white_l1[valid_mask]):.4f} sigma")
     print(f"H1 Whitened Noise Std (target ~1.0): {np.std(white_h1[valid_mask]):.4f} sigma")
     print(f"L1 Whitened Noise Std (target ~1.0): {np.std(white_l1[valid_mask]):.4f} sigma")
 
