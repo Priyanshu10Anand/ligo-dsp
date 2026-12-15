@@ -102,6 +102,8 @@ $$\tilde{s}_{\mathrm{white}}(f) = \frac{\tilde{s}(f)}{\sqrt{S_n(f) / (2\,\Delta 
 
 The factor $\sqrt{2\,\Delta t}$ sets the whitened output to unit variance, so the whitened noise has $\sigma \approx 1$. The inverse FFT returns the whitened time series.
 
+**DC offset removal.** Each detector's file can carry a constant offset (a nonzero mean). Because the DC bin of the FFT has a leakage-dominated ASD, dividing it by that ASD can produce a large, spurious constant in the whitened series. The pipeline therefore subtracts the segment mean before the FFT and sets the 0 Hz whitened bin to zero. The 0 Hz bin carries no astrophysical signal, and the matched filter and bandpass both exclude it anyway.
+
 **Edge handling.** The FFT treats the segment as periodic, so the first and last seconds can contain wrap-around artifacts. The validation step reports the noise standard deviation over a trimmed interval that excludes 2 seconds at each edge.
 
 ### Stage 3: Bandpass and Notch Conditioning (`03_bandpass_notch.py`, also used in `06_time_frequency_qtransform.py`)
@@ -278,7 +280,7 @@ Script 05 prints a detection report to the terminal with peak SNR, arrival times
 
 ### Terminal Output
 
-- **Script 01:** sampling interval, sample count, GPS time span, raw RMS strain for each detector.
+- **Script 01:** sampling interval, sample count, GPS time span, and the raw mean and standard deviation of strain for each detector.
 - **Script 02:** whitened noise standard deviation for H1 and L1 (target about 1.0).
 - **Script 03:** passband and notch summary, peak conditioned excursion in $\sigma$ for each detector.
 - **Script 04:** chirp mass, ISCO frequency, in-band inspiral duration.
@@ -323,7 +325,7 @@ To change the event, update `GPS_MERGER`, `M1_DET`, `M2_DET`, and the GWOSC URLs
 
 ## Interpreting the Results
 
-**Whitening check (script 02).** Both whitened standard deviations should be close to 1.0. Values far from 1.0 usually mean the PSD estimate is wrong or the data has an unexpected gap.
+**Whitening check (script 02).** Both whitened means should be close to 0.0 and both standard deviations close to 1.0. Values far from 1.0 usually mean the PSD estimate is wrong or the data has an unexpected gap.
 
 **Conditioned chirp (script 03).** A real signal should appear as a rising-frequency wiggle in both detectors, with the H1 and L1 features lining up after the inverted, shifted overlay.
 
@@ -360,6 +362,10 @@ The scripts should be consolidated into one shared template module so that the t
 
 **PSD estimation.** The PSD is estimated from the same 32-second segment that is then matched-filtered. A proper analysis estimates the PSD from data surrounding the event and excludes the event itself. Using the same segment can slightly bias the SNR.
 
+**Unexplained L1 offset.** The L1 file has a mean of about −1.05×10⁻¹⁸, roughly five times its standard deviation, while H1's mean is negligible. The DC removal above handles this for whitening, so the SNR and figures are unaffected, but the cause of the offset in the file is not established. Check the file's metadata against GWOSC before treating it as a property of the data.
+
+**Arrival delay uncertainty.** The reported delay is read off the grid maximum of each SNR envelope, with no uncertainty estimate. The envelope peaks in the figures are roughly 15–20 ms wide (FWHM), so the quoted +7.32 ms should be treated as uncertain by a few milliseconds until a proper estimate is made.
+
 **Plotting side effects.** `plt.show()` blocks the terminal until the window is closed. Use `MPLBACKEND=Agg` to skip the window.
 
 ---
@@ -372,7 +378,7 @@ The scripts should be consolidated into one shared template module so that the t
 
 **`KeyError: 'strain/Strain'`.** The HDF5 file has a different structure, usually because the wrong GWOSC file was downloaded, such as a 16 kHz version instead of 4 kHz. Delete the cached file and rerun script 01.
 
-**Whitened standard deviation far from 1.0.** Check that the strain file is the 4 kHz version and that it is not truncated. Confirm that `dt` matches $1/4096$ s.
+**Whitened mean not near 0 or standard deviation far from 1.0.** The mean should be within about 0.01σ of zero after the DC fix. If it is not, check that the strain file is the 4 kHz version and that it is not truncated. Confirm that `dt` matches $1/4096$ s.
 
 **`ModuleNotFoundError`.** Confirm the virtual environment is activated and rerun `pip install -r requirements.txt`.
 
@@ -393,9 +399,3 @@ Public strain data obtained from the [Gravitational Wave Open Science Center (GW
 - Gravitational Wave Open Science Center: https://gwosc.org/
 - Sathyaprakash, B. S. and Schutz, B. F., "Physics, Astrophysics and Cosmology with Gravitational Waves," _Living Reviews in Relativity_ 12, 2 (2009).
 - Chatterji, S. et al., "Multiresolution techniques for the detection of gravitational-wave bursts," _Classical and Quantum Gravity_ 21, S1809 (2004). Source of the constant-Q transform approach.
-
----
-
-## License
-
-Add a license for the code here, for example MIT. The GWOSC data is subject to its own terms of use.

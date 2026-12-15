@@ -245,13 +245,19 @@ To whiten colored data $d_k$, divide its discrete Fourier transform by the ASD i
 
 $$\tilde{d}_{\mathrm{white}}(f_j) = \frac{\tilde{d}(f_j)}{\sqrt{S_n(f_j)/(2\Delta t)}}$$
 
-Then the inverse transform gives $d_{\mathrm{white}}(t)$. If the input noise has PSD $S_n$, the output noise has PSD $2\Delta t\cdot S_n / (S_n/(2\Delta t))\cdot(1/(2\Delta t)) = 2\Delta t \cdot (\text{flat})$, that is, a flat PSD with unit variance per sample. This is the code's formula in `02_psd_and_whitening.py`.
+Then the inverse transform gives $d_{\mathrm{white}}(t)$. If the input noise has PSD $S_n$, the output noise has PSD $S_n / (S_n/(2\Delta t)) = 2\Delta t$, which is flat. A flat PSD of $2\Delta t$ corresponds to unit variance per sample, as required. This is the code's formula in `02_psd_and_whitening.py`.
 
 ### 6.3 Interpolation and edge effects
 
 The Welch PSD is defined on the grid $f_k = k/T_{\mathrm{seg}}$, while the FFT of the full segment is on the grid $f_j = j/T$, with $T = 32$ s. The code linearly interpolates the Welch PSD onto the FFT grid. Because the FFT treats the segment as periodic, the start and end of the segment are joined artificially, which produces ringing near the edges. The validation step excludes 2 seconds at each end. A Tukey taper applied before the FFT would reduce this effect, but the current implementation does not use one for whitening, which is a limitation noted in Section 12.
 
 ---
+
+### 6.4 DC Offset
+
+The DC bin ($f = 0$) of the FFT is the sum of the samples, so a constant offset $\mu$ in the data contributes $\mu N$ to that bin and, after whitening, a constant $\mu N / \mathrm{ASD}(0)$ to every whitened sample. The Welch PSD is detrended per segment, so its $f = 0$ value reflects leakage rather than the true DC content, and the ratio can be large. For the L1 file, $\mu \approx -1.05\times 10^{-18}$ and $\mathrm{ASD}(0) \approx 1.35\times 10^{-19}$, giving an offset of about $-7.8\,\sigma$.
+
+The implementation subtracts the segment mean before the FFT and sets the $f = 0$ whitened bin to zero. Subtracting the mean alone is not enough: after removal, the DC bin is a rounding residual, and dividing that by a small $\mathrm{ASD}(0)$ would reintroduce a large term. Zeroing the bin explicitly removes it. The 0 Hz bin contains no signal in the 35–350 Hz band, so this changes nothing the analysis uses. On synthetic data with an offset, the corrected whitened series has mean $\approx 10^{-4}\,\sigma$ and is otherwise identical to the uncorrected result.
 
 ## 7. Zero-Phase Filtering
 
@@ -383,7 +389,7 @@ A genuine gravitational-wave signal should appear in both detectors with (a) a c
 
 ### 10.2 Timing estimate
 
-The arrival time in each detector is the time of the peak of its SNR envelope within the $\pm 1$ s search window. Each peak is found on the discrete grid with spacing $\Delta t = 0.24$ ms, so the timing resolution is limited by the grid and by the SNR peak width. The peak width is set by the template's bandwidth. A band-limited signal of bandwidth $B$ has a correlation peak of width of order $1/B$. For this pipeline's band, $B \approx 300$ Hz, which gives a peak width of a few milliseconds. The measured delay is therefore determined to within roughly a millisecond from a single peak. The measured +7.32 ms should be read with this uncertainty in mind. A proper analysis would fit a parabola to the peak or use a sub-sample interpolation.
+The arrival time in each detector is the time of the peak of its SNR envelope within the $\pm 1$ s search window. Each peak is found on the discrete grid with spacing $\Delta t = 0.24$ ms, so the timing resolution is limited by the grid and by the SNR peak width. The peak width is set by the template's bandwidth. A band-limited signal of bandwidth $B$ has a correlation peak of width of order $1/B$. For this pipeline's band, $B \approx 300$ Hz, the bandwidth-limited peak is expected to be a few milliseconds wide, but the envelope peaks observed in the figures are wider, roughly 15–20 ms at FWHM, so the simple estimate understates the width. The delay is therefore read from a single grid maximum with no uncertainty estimate, and the envelope peaks in the figures are roughly 15–20 ms wide (FWHM), so the delay should be treated as uncertain by a few milliseconds. The measured +7.32 ms should be read with this uncertainty in mind. A proper analysis would fit a parabola to the peak or use a sub-sample interpolation.
 
 ### 10.3 Network SNR
 
@@ -441,7 +447,9 @@ This section lists the places where the code departs from the idealized physics 
 
 9. **Q-transform bandwidth convention.** The Q of 8 refers to $f/\sigma$, not to the FWHM. Comparisons with other papers should account for this factor of about 2.35.
 
-10. **Timing precision.** The arrival delay is read off the grid maximum with no sub-sample interpolation. Its precision is limited to roughly a millisecond by the width of the correlation peak.
+10. **Timing precision.** The arrival delay is read off the grid maximum with no sub-sample interpolation. Its uncertainty is not estimated. Given the observed peak widths, the quoted delay should be treated as uncertain by a few milliseconds.
+
+11. **DC offset in the L1 file.** The L1 strain has a mean about five times its standard deviation, which the original whitening turned into a constant offset of about −8σ. Section 6.4 describes the fix. The source of the offset is not established.
 
 ---
 
