@@ -219,7 +219,6 @@ ligo-dsp/
 │   ├── 05_matched_filter_snr.py             # Frequency-domain Wiener matched filtering & timing
 │   └── 06_time_frequency_qtransform.py      # Constant-Q spectrograms & 4-panel validation dashboard
 ├── .gitignore
-├── requirements.txt
 └── README.md
 ```
 
@@ -248,9 +247,6 @@ cd ligo-dsp
 # 2. Create and activate a virtual environment
 python3 -m venv .venv
 source .venv/bin/activate        # Windows: .venv\Scripts\activate
-
-# 3. Install dependencies
-pip install -r requirements.txt
 ```
 
 ---
@@ -380,8 +376,6 @@ The scripts should be consolidated into one shared template module so that the t
 
 **Whitened mean not near 0 or standard deviation far from 1.0.** The mean should be within about 0.01σ of zero after the DC fix. If it is not, check that the strain file is the 4 kHz version and that it is not truncated. Confirm that `dt` matches $1/4096$ s.
 
-**`ModuleNotFoundError`.** Confirm the virtual environment is activated and rerun `pip install -r requirements.txt`.
-
 **Plot windows do not open.** This is expected in headless environments. The PNG files are still saved to `figures/`.
 
 ---
@@ -399,9 +393,3 @@ Public strain data obtained from the [Gravitational Wave Open Science Center (GW
 - Gravitational Wave Open Science Center: https://gwosc.org/
 - Sathyaprakash, B. S. and Schutz, B. F., "Physics, Astrophysics and Cosmology with Gravitational Waves," _Living Reviews in Relativity_ 12, 2 (2009).
 - Chatterji, S. et al., "Multiresolution techniques for the detection of gravitational-wave bursts," _Classical and Quantum Gravity_ 21, S1809 (2004). Source of the constant-Q transform approach.
-
----
-
-## License
-
-Add a license for the code here, for example MIT. The GWOSC data is subject to its own terms of use.

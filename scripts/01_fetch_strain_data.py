@@ -23,7 +23,6 @@ URLS = {
 
 
 def resolve_paths():
-    # Ensure data/ and figures/ directories exist relative to project root.
     current_file = Path(__file__).resolve()
     project_root = (
         current_file.parent.parent
@@ -83,7 +82,7 @@ def main():
     t_rel_l1 = time_l1 - GPS_MERGER
 
     # 4. Diagnostic plot: raw unprocessed telemetry across time
-    fig, axes = plt.subplots(2, 1, figsize=(12, 6), sharex=True, constrained_layout=True)
+    fig, axes = plt.subplots(2, 1, figsize = (12, 6), sharex = True, constrained_layout = True)
 
     axes[0].plot(t_rel_h1, strain_h1, color = "firebrick", lw = 0.6, label = "H1 Raw Strain (Hanford)")
     axes[0].set_ylabel(r"Strain $h(t)$")
@@ -101,7 +100,7 @@ def main():
 
     out_file = figures_dir / "01_raw_strain_telemetry.png"
     print(f"\n[+] Saving plot to {out_file}...")
-    plt.savefig(out_file, dpi=300, bbox_inches="tight")
+    plt.savefig(out_file, dpi = 300, bbox_inches = "tight")
     print(f"[+] Saved {out_file} successfully!")
 
     plt.show()

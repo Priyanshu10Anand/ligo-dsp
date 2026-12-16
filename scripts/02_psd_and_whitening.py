@@ -132,7 +132,7 @@ def main():
 
     out_file = figures_dir / "02_psd_and_whitening.png"
     print(f"\n[+] Saving plot to {out_file}...")
-    plt.savefig(out_file, dpi=300, bbox_inches="tight")
+    plt.savefig(out_file, dpi = 300, bbox_inches = "tight")
     print(f"[+] Saved {out_file} successfully!")
 
     plt.show()
