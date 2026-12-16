@@ -26,22 +26,22 @@ This report explains the physical model and the mathematical methods behind each
 
 The derivations use geometric units where convenient, but the code works in SI. The key symbols are:
 
-| Symbol                   | Meaning                                            |
-| ------------------------ | -------------------------------------------------- |
-| $G$, $c$                 | Gravitational constant, speed of light             |
-| $M_\odot$                | Solar mass                                         |
-| $m_1, m_2$               | Component masses (detector frame)                  |
-| $M = m_1 + m_2$          | Total mass                                         |
-| $\mu = m_1 m_2 / M$      | Reduced mass                                       |
-| $\mathcal{M}$            | Chirp mass, $\mathcal{M} = \mu^{3/5} M^{2/5}$      |
-| $t_c = G\mathcal{M}/c^3$ | Chirp time scale (seconds)                         |
-| $f$, $\omega = 2\pi f$   | Gravitational-wave frequency and angular frequency |
-| $\tau$                   | Time remaining before coalescence                  |
-| $h(t)$                   | Gravitational-wave strain (dimensionless)          |
-| $\tilde{x}(f)$           | Continuous Fourier transform of $x(t)$             |
-| $S_n(f)$                 | One-sided power spectral density of detector noise |
-| $\Delta t = 1/4096$ s    | Sampling interval                                  |
-| $N = 131{,}072$          | Samples per 32-second segment                      |
+| Symbol                             | Meaning                                            |
+| ---------------------------------- | -------------------------------------------------- |
+| G, c                               | Gravitational constant, speed of light             |
+| M☉                                 | Solar mass                                         |
+| m<sub>1</sub>, m<sub>2</sub>       | Component masses (detector frame)                  |
+| M = m<sub>1</sub> + m<sub>2</sub>  | Total mass                                         |
+| μ = m<sub>1</sub>m<sub>2</sub> / M | Reduced mass                                       |
+| ℳ                                  | Chirp mass, ℳ = μ<sup>3/5</sup> M<sup>2/5</sup>    |
+| t<sub>c</sub> = Gℳ/c<sup>3</sup>   | Chirp time scale (seconds)                         |
+| f, ω = 2πf                         | Gravitational-wave frequency and angular frequency |
+| τ                                  | Time remaining before coalescence                  |
+| h(t)                               | Gravitational-wave strain (dimensionless)          |
+| x̃(f)                               | Continuous Fourier transform of x(t)               |
+| S<sub>n</sub>(f)                   | One-sided power spectral density of detector noise |
+| Δt = 1/4096 s                      | Sampling interval                                  |
+| N = 131,072                        | Samples per 32-second segment                      |
 
 The chirp mass can be written as $\mathcal{M} = (m_1 m_2)^{3/5} / (m_1 + m_2)^{1/5}$. For GW150914, the detector-frame values are $m_1 = 39.0\,M_\odot$, $m_2 = 32.0\,M_\odot$, giving $\mathcal{M}_{\mathrm{det}} \approx 30.7\,M_\odot$. The source-frame masses are smaller by the factor $1+z \approx 1.09$, and the detector-frame quantities are what the pipeline uses.
 

@@ -30,18 +30,18 @@ The project is built as six numbered, sequential scripts. Each script handles on
 
 ## Detection Summary
 
-| Quantity                                               | Value           |
-| ------------------------------------------------------ | --------------- |
-| Event                                                  | GW150914        |
-| GPS merger time                                        | `1126259462.42` |
-| Detector-frame primary mass $m_1$                      | $39.0\,M_\odot$ |
-| Detector-frame secondary mass $m_2$                    | $32.0\,M_\odot$ |
-| Detector-frame chirp mass $\mathcal{M}_{\mathrm{det}}$ | $30.7\,M_\odot$ |
-| Peak matched-filter SNR, H1 (Hanford)                  | $13.1\,\sigma$  |
-| Peak matched-filter SNR, L1 (Livingston)               | $8.4\,\sigma$   |
-| Combined network SNR                                   | $15.6\,\sigma$  |
-| Measured arrival delay $\Delta t_{\mathrm{H1-L1}}$     | $+7.32$ ms      |
-| Light-travel limit (3,002 km baseline)                 | $\pm 10.01$ ms  |
+| Quantity                                    | Value           |
+| ------------------------------------------- | --------------- |
+| Event                                       | GW150914        |
+| GPS merger time                             | `1126259462.42` |
+| Detector-frame primary mass m<sub>1</sub>   | 39.0 M☉         |
+| Detector-frame secondary mass m<sub>2</sub> | 32.0 M☉         |
+| Detector-frame chirp mass ℳ<sub>det</sub>   | 30.7 M☉         |
+| Peak matched-filter SNR, H1 (Hanford)       | 13.1 σ          |
+| Peak matched-filter SNR, L1 (Livingston)    | 8.4 σ           |
+| Combined network SNR                        | 15.6 σ          |
+| Measured arrival delay Δt<sub>H1−L1</sub>   | +7.32 ms        |
+| Light-travel limit (3,002 km baseline)      | ±10.01 ms       |
 
 The measured arrival delay falls within the physical light-travel limit for the Hanford–Livingston baseline. The SNR values above are the reported results from the pipeline's matched-filter stage (script 05 and the dashboard in script 06).
 
@@ -316,7 +316,7 @@ The parameters below are set as module-level constants or function arguments. Ch
 | `f_low` (template)              | scripts 04, 05, 06     | `30` Hz                   | Starting frequency of the template                          |
 | `f_min`, `f_max`, `n_bins`, `q` | script 06              | `24`, `400`, `120`, `8.0` | Q-transform frequency range, resolution, and quality factor |
 | Detection threshold             | scripts 05, 06         | `8.0`                     | Horizontal line on the SNR plots                            |
-| Search window                   | scripts 05, 06         | $\pm 1.0$ s               | Range over which the SNR peak is searched                   |
+| Search window                   | scripts 05, 06         | ±1.0 s                    | Range over which the SNR peak is searched                   |
 | Dashboard color scale           | script 06              | `vmin=0`, `vmax=25`       | Normalized energy range for the spectrograms                |
 
 To change the event, update `GPS_MERGER`, `M1_DET`, `M2_DET`, and the GWOSC URLs in script 01. The URLs must point to strain files that cover the new event's GPS time.
@@ -399,3 +399,9 @@ Public strain data obtained from the [Gravitational Wave Open Science Center (GW
 - Gravitational Wave Open Science Center: https://gwosc.org/
 - Sathyaprakash, B. S. and Schutz, B. F., "Physics, Astrophysics and Cosmology with Gravitational Waves," _Living Reviews in Relativity_ 12, 2 (2009).
 - Chatterji, S. et al., "Multiresolution techniques for the detection of gravitational-wave bursts," _Classical and Quantum Gravity_ 21, S1809 (2004). Source of the constant-Q transform approach.
+
+---
+
+## License
+
+Add a license for the code here, for example MIT. The GWOSC data is subject to its own terms of use.
