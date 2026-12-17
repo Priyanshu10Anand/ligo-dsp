@@ -214,7 +214,7 @@ def main():
     # Panel A: Hanford (H1) Q-Transform Chirp Track
     pcm1 = ax1.pcolormesh(
         t_q, f_grid, q_h1[:, zoom_q],
-        shading="gouraud", cmap="viridis", vmin=0, vmax=25
+        shading="gouraud", cmap="viridis", vmin=0, vmax=80
     )
     ax1.set_yscale("log")
     ax1.set_yticks([32, 64, 128, 256])
@@ -228,7 +228,7 @@ def main():
     # Panel B: Livingston (L1) Q-Transform Chirp Track
     pcm2 = ax2.pcolormesh(
         t_q, f_grid, q_l1[:, zoom_q],
-        shading="gouraud", cmap="viridis", vmin=0, vmax=25
+        shading="gouraud", cmap="viridis", vmin=0, vmax=80
     )
     ax2.set_yscale("log")
     ax2.set_yticks([32, 64, 128, 256])

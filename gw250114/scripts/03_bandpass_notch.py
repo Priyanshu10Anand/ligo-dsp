@@ -139,7 +139,7 @@ def main():
     axes[1].legend(loc="upper left")
 
     # Panel C: Coincidence Overlay (L1 shifted & inverted for visual alignment)
-    t_shift = 0.0069
+    t_shift = 0.0022
     axes[2].plot(t_rel[zoom_mask], cond_h1[zoom_mask], color="firebrick", lw=1.4, label="H1 (Hanford)")
     axes[2].plot(
         t_rel[zoom_mask] + t_shift,
