@@ -32,7 +32,7 @@ def resolve_paths():
     )
     data_dir = project_root / "data"
     figures_dir = project_root / "figures"
-    figures_dir.mkdir(parents = True, exist_ok = True)
+    figures_dir.mkdir(parents=True, exist_ok=True)
     return data_dir, figures_dir
 
 
@@ -46,42 +46,47 @@ def load_strain(filepath):
     return time, strain, dt
 
 
-def whiten_and_condition(strain, dt, f_low = 35.0, f_high = 350.0, seg_duration = 4.0):
+def whiten_and_condition(strain, dt, f_low=35.0, f_high=350.0, seg_duration=4.0):
     # Steps 2 & 3: Whiten via Welch PSD, then apply zero-phase bandpass and notch filters.
     fs = 1.0 / dt
     nperseg = int(seg_duration * fs)
     freqs_psd, psd = welch(
         strain,
-        fs = fs,
-        window = "hann",
-        nperseg = nperseg,
-        noverlap = nperseg // 2,
-        scaling = "density",
+        fs=fs,
+        window="hann",
+        nperseg=nperseg,
+        noverlap=nperseg // 2,
+        scaling="density",
     )
 
+    # Remove DC offset and taper edges before FFT to suppress spectral leakage
     n_samples = len(strain)
     freqs_fft = np.fft.rfftfreq(n_samples, d=dt)
-    strain = strain - np.mean(strain)  # remove DC offset before the FFT
-    strain_fft = np.fft.rfft(strain)
+    strain = strain - np.mean(strain)
+    window = tukey(n_samples, alpha=0.1)
+    strain_fft = np.fft.rfft(strain * window)
     psd_interp = np.interp(freqs_fft, freqs_psd, psd)
 
     asd = np.sqrt(psd_interp / (2.0 * dt))
     white_fft = strain_fft / asd
     white_fft[0] = 0.0  # DC bin carries no signal; its ASD is leakage-dominated
-    white_strain = np.fft.irfft(white_fft, n = n_samples)
+    white_strain = np.fft.irfft(white_fft, n=n_samples)
 
     # Zero-phase Butterworth bandpass + 60 Hz harmonics notch filtering
-    sos_bp = butter(N = 4, Wn = [f_low, f_high], btype = "bandpass", fs = fs, output = "sos")
+    sos_bp = butter(N=4, Wn=[f_low, f_high], btype="bandpass", fs=fs, output="sos")
     cond = sosfiltfilt(sos_bp, white_strain)
 
     for f0 in (60.0, 120.0, 180.0):
-        b, a = iirnotch(w0 = f0, Q = 30.0, fs = fs)
+        b, a = iirnotch(w0=f0, Q=30.0, fs=fs)
         cond = sosfiltfilt(tf2sos(b, a), cond)
 
-    return white_strain, cond / np.std(cond), freqs_psd, psd
+    # Normalize using the trimmed interior (exclude 2 s at each edge)
+    trim = int(2.0 * fs)
+    cond_norm = cond / np.std(cond[trim:-trim])
+    return white_strain, cond_norm, freqs_psd, psd
 
 
-def compute_matched_filter_snr(strain, dt, freqs_psd, psd, f_low = 35.0, f_high = 350.0):
+def compute_matched_filter_snr(strain, dt, freqs_psd, psd, f_low=35.0, f_high=350.0):
     # Steps 4 & 5: Synthesize quadrupole template and compute complex Wiener SNR.
     n_samples = len(strain)
     df = 1.0 / (n_samples * dt)
@@ -110,8 +115,9 @@ def compute_matched_filter_snr(strain, dt, freqs_psd, psd, f_low = 35.0, f_high 
     template = np.roll(template, -int(round(tau_start / dt)))
 
     # Complex Wiener matched filter in physical continuous Fourier units
-    full_freqs = np.fft.fftfreq(n_samples, d = dt)
-    data_fft = np.fft.fft(strain) * dt
+    full_freqs = np.fft.fftfreq(n_samples, d=dt)
+    strain_tapered = (strain - np.mean(strain)) * tukey(n_samples, alpha=0.1)
+    data_fft = np.fft.fft(strain_tapered) * dt
     tmpl_fft = np.fft.fft(template) * dt
     full_psd = np.interp(np.abs(full_freqs), freqs_psd, psd)
 
@@ -120,26 +126,26 @@ def compute_matched_filter_snr(strain, dt, freqs_psd, psd, f_low = 35.0, f_high 
 
     integrand = np.zeros(n_samples, dtype=np.complex128)
     integrand[pos_band] = 4.0 * (data_fft[pos_band] * np.conj(tmpl_fft[pos_band])) / full_psd[pos_band]
-    
+
     # np.fft.ifft divides by N; multiplying by (N * df) = 1/dt completes the integral
     z_analytic = np.fft.ifft(integrand) * (n_samples * df)
 
     return np.abs(z_analytic) / sigma_h
 
 
-def compute_q_transform(white_strain, dt, f_min = 24.0, f_max = 400.0, n_bins = 120, q = 8.0):
+def compute_q_transform(white_strain, dt, f_min=24.0, f_max=400.0, n_bins=120, q=8.0):
     """
     Compute normalized Constant-Q time-frequency spectrogram via frequency-domain wavelets.
-    
+
     Uses log-spaced center frequencies f_k and Gaussian frequency-domain envelopes
     with bandwidth sigma_f = f_k / Q, yielding constant relative resolution across octaves.
     """
     n_samples = len(white_strain)
-    freqs = np.fft.fftfreq(n_samples, d = dt)
+    freqs = np.fft.fftfreq(n_samples, d=dt)
     data_fft = np.fft.fft(white_strain)
 
     f_grid = np.geomspace(f_min, f_max, n_bins)
-    q_energy = np.zeros((n_bins, n_samples), dtype = np.float64)
+    q_energy = np.zeros((n_bins, n_samples), dtype=np.float64)
 
     for idx, f0 in enumerate(f_grid):
         # Gaussian wavelet envelope in frequency domain centered at +f0
@@ -157,7 +163,7 @@ def compute_q_transform(white_strain, dt, f_min = 24.0, f_max = 400.0, n_bins = 
         q_energy[idx, :] = np.abs(w_time) ** 2
 
     # Normalize each frequency row by its median background energy (median -> 1.0)
-    row_medians = np.median(q_energy, axis = 1, keepdims = True)
+    row_medians = np.median(q_energy, axis=1, keepdims=True)
     normalized_energy = q_energy / np.maximum(row_medians, 1e-12)
     return f_grid, normalized_energy
 
@@ -179,8 +185,8 @@ def main():
 
     # 3. Compute Constant-Q time-frequency energy maps
     print("[+] Computing Constant-Q time-frequency spectrograms (Q = 8.0)...")
-    f_grid, q_h1 = compute_q_transform(white_h1, dt, f_min = 24.0, f_max = 400.0, n_bins = 120, q = 8.0)
-    _, q_l1 = compute_q_transform(white_l1, dt, f_min = 24.0, f_max = 400.0, n_bins = 120, q = 8.0)
+    f_grid, q_h1 = compute_q_transform(white_h1, dt, f_min=24.0, f_max=400.0, n_bins=120, q=8.0)
+    _, q_l1 = compute_q_transform(white_l1, dt, f_min=24.0, f_max=400.0, n_bins=120, q=8.0)
 
     # 4. Extract detection metrics around merger window
     t_rel = time_h1 - GPS_MERGER
@@ -194,7 +200,7 @@ def main():
     delay_ms = (time_h1[idx_h1] - time_l1[idx_l1]) * 1000.0
 
     # 5. Build 4-panel publication validation dashboard
-    fig = plt.figure(figsize = (13, 10), constrained_layout = True)
+    fig = plt.figure(figsize=(13, 10), constrained_layout=True)
     gs = fig.add_gridspec(3, 2)
 
     ax1 = fig.add_subplot(gs[0, 0])   # Top-left: H1 Q-Transform Spectrogram
@@ -208,7 +214,7 @@ def main():
     # Panel A: Hanford (H1) Q-Transform Chirp Track
     pcm1 = ax1.pcolormesh(
         t_q, f_grid, q_h1[:, zoom_q],
-        shading = "gouraud", cmap = "viridis", vmin = 0, vmax = 25
+        shading="gouraud", cmap="viridis", vmin=0, vmax=25
     )
     ax1.set_yscale("log")
     ax1.set_yticks([32, 64, 128, 256])
@@ -217,50 +223,54 @@ def main():
     ax1.set_ylabel("Frequency [Hz]")
     ax1.set_xlabel("Time from Merger [s]")
     ax1.set_title("A. LIGO Hanford (H1): Q-Transform Chirp Track")
-    fig.colorbar(pcm1, ax = ax1, label = "Normalized Energy")
+    fig.colorbar(pcm1, ax=ax1, label="Normalized Energy")
 
     # Panel B: Livingston (L1) Q-Transform Chirp Track
     pcm2 = ax2.pcolormesh(
         t_q, f_grid, q_l1[:, zoom_q],
-        shading = "gouraud", cmap = "viridis", vmin = 0, vmax = 25
+        shading="gouraud", cmap="viridis", vmin=0, vmax=25
     )
     ax2.set_yscale("log")
     ax2.set_yticks([32, 64, 128, 256])
     ax2.get_yaxis().set_major_formatter(plt.ScalarFormatter())
-    ax2.get_yaxis().set_minor_formatter(plt.NullFormatter())  # <-- Add here
+    ax2.get_yaxis().set_minor_formatter(plt.NullFormatter())
     ax2.set_ylabel("Frequency [Hz]")
     ax2.set_xlabel("Time from Merger [s]")
     ax2.set_title("B. LIGO Livingston (L1): Q-Transform Chirp Track")
-    fig.colorbar(pcm2, ax = ax2, label = "Normalized Energy")
+    fig.colorbar(pcm2, ax=ax2, label="Normalized Energy")
 
-    # Panel C: Conditioned Coincidence Waveform (L1 shifted +6.9 ms & inverted)
+    # Panel C: Conditioned Coincidence Waveform (L1 shifted by measured delay & inverted)
     zoom_w = (t_rel >= -0.15) & (t_rel <= 0.10)
-    ax3.plot(t_rel[zoom_w], cond_h1[zoom_w], color = "firebrick", lw = 1.5, label = "H1 Conditioned Strain")
-    ax3.plot(t_rel[zoom_w] + (delay_ms / 1000.0), -cond_l1[zoom_w], color = "royalblue", linestyle = "--", lw = 1.5, label = f"L1 Inverted & Shifted ({delay_ms:+.2f} ms)")
+    ax3.plot(t_rel[zoom_w], cond_h1[zoom_w], color="firebrick", lw=1.5, label="H1 Conditioned Strain")
+    ax3.plot(
+        t_rel[zoom_w] + (delay_ms / 1000.0), -cond_l1[zoom_w],
+        color="royalblue", linestyle="--", lw=1.5,
+        label=f"L1 Inverted & Shifted ({delay_ms:+.2f} ms)"
+    )
     ax3.set_xlim(-0.15, 0.10)
     ax3.set_ylabel(r"Whitened Strain [$\sigma$]")
     ax3.set_xlabel("Time from Merger [s]")
     ax3.set_title("C. Time-Domain Multi-Detector Coincidence Alignment (35–350 Hz)")
-    ax3.grid(True, linestyle = ":", alpha = 0.6)
-    ax3.legend(loc = "upper left")
+    ax3.grid(True, linestyle=":", alpha=0.6)
+    ax3.legend(loc="upper left")
 
     # Panel D: Wiener Matched Filter SNR Time Series
     zoom_snr = (t_rel >= -2.0) & (t_rel <= 2.0)
-    ax4.plot(t_rel[zoom_snr], snr_h1[zoom_snr], color = "firebrick", lw = 1.2, label = f"H1 SNR (Peak = {peak_h1:.1f})")
-    ax4.plot(t_rel[zoom_snr], snr_l1[zoom_snr], color = "royalblue", lw = 1.2, alpha = 0.85, label = f"L1 SNR (Peak = {peak_l1:.1f})")
-    ax4.axhline(8.0, color = "black", linestyle = "--", lw = 0.9, alpha = 0.7, label = "Detection Threshold (8.0)")
+    ax4.plot(t_rel[zoom_snr], snr_h1[zoom_snr], color="firebrick", lw=1.2, label=f"H1 SNR (Peak = {peak_h1:.1f})")
+    ax4.plot(t_rel[zoom_snr], snr_l1[zoom_snr], color="royalblue", lw=1.2, alpha=0.85, label=f"L1 SNR (Peak = {peak_l1:.1f})")
+    ax4.axhline(8.0, color="black", linestyle="--", lw=0.9, alpha=0.7, label="Detection Threshold (8.0)")
     ax4.set_xlim(-2.0, 2.0)
     ax4.set_ylabel("Matched Filter SNR")
     ax4.set_xlabel("Time from Merger [s]")
     ax4.set_title(
         rf"D. GW250114 Wiener Matched Filter Detection (Network SNR = {net_snr:.1f}, $\Delta t = {delay_ms:+.2f}\,\mathrm{{ms}}$)"
     )
-    ax4.grid(True, linestyle = ":", alpha = 0.6)
-    ax4.legend(loc = "upper right")
+    ax4.grid(True, linestyle=":", alpha=0.6)
+    ax4.legend(loc="upper right")
 
     out_file = figures_dir / "gw250114_dsp_dashboard.png"
     print(f"\n[+] Saving final validation dashboard to {out_file}...")
-    plt.savefig(out_file, dpi = 300, bbox_inches = "tight")
+    plt.savefig(out_file, dpi=300, bbox_inches="tight")
     print("[+] Saved successfully!")
 
     plt.show()

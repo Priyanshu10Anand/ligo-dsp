@@ -10,6 +10,7 @@ import h5py
 import matplotlib.pyplot as plt
 import numpy as np
 from scipy.signal import welch
+from scipy.signal.windows import tukey
 
 GPS_MERGER = 1420878141.2
 
@@ -24,7 +25,7 @@ def resolve_paths():
     )
     data_dir = project_root / "data"
     figures_dir = project_root / "figures"
-    figures_dir.mkdir(parents = True, exist_ok = True)
+    figures_dir.mkdir(parents=True, exist_ok=True)
     return data_dir, figures_dir
 
 
@@ -41,7 +42,7 @@ def load_strain(filepath):
 def compute_psd_and_whiten(strain, dt, seg_duration=4.0):
     """
     Estimate PSD via Welch's method and whiten strain in the frequency domain.
-    
+
     Parameters:
         strain: 1D array of raw gravitational wave strain
         dt: Sampling interval in seconds
@@ -53,18 +54,19 @@ def compute_psd_and_whiten(strain, dt, seg_duration=4.0):
     # 1. Estimate One-Sided Power Spectral Density Sn(f) with 50% Hann overlap
     freqs_psd, psd = welch(
         strain,
-        fs = fs,
-        window = "hann",
-        nperseg = nperseg,
-        noverlap = nperseg // 2,
-        scaling = "density",
+        fs=fs,
+        window="hann",
+        nperseg=nperseg,
+        noverlap=nperseg // 2,
+        scaling="density",
     )
 
-    # 2. Remove the DC offset, then compute the discrete real FFT of the 32-second series
+    # 2. Remove the DC offset and taper edges before the FFT to suppress spectral leakage
     strain = strain - np.mean(strain)
     n_samples = len(strain)
+    window = tukey(n_samples, alpha=0.1)
     freqs_fft = np.fft.rfftfreq(n_samples, d=dt)
-    strain_fft = np.fft.rfft(strain)
+    strain_fft = np.fft.rfft(strain * window)
 
     # 3. Interpolate PSD onto the exact FFT frequency grid
     psd_interp = np.interp(freqs_fft, freqs_psd, psd)
@@ -106,33 +108,33 @@ def main():
     fig, axes = plt.subplots(2, 1, figsize=(12, 8), constrained_layout=True)
 
     # Panel A: Amplitude Spectral Density (Detector Sensitivity Curve)
-    axes[0].loglog(freqs_h1, asd_h1, color = "firebrick", lw = 1.1, label = "H1 ASD (Hanford)")
-    axes[0].loglog(freqs_l1, asd_l1, color = "royalblue", lw = 1.1, alpha = 0.85, label = "L1 ASD (Livingston)")
+    axes[0].loglog(freqs_h1, asd_h1, color="firebrick", lw=1.1, label="H1 ASD (Hanford)")
+    axes[0].loglog(freqs_l1, asd_l1, color="royalblue", lw=1.1, alpha=0.85, label="L1 ASD (Livingston)")
     axes[0].set_xlim(10, 2048)
     axes[0].set_ylim(1e-24, 1e-18)
     axes[0].set_xlabel("Frequency [Hz]")
     axes[0].set_ylabel(r"ASD $\sqrt{S_n(f)}$ [$1/\sqrt{\mathrm{Hz}}$]")
     axes[0].set_title("A. LIGO Detector Noise Floor (Amplitude Spectral Density)")
-    axes[0].grid(True, which = "both", linestyle = ":", alpha = 0.5)
-    axes[0].legend(loc = "upper right")
+    axes[0].grid(True, which="both", linestyle=":", alpha=0.5)
+    axes[0].legend(loc="upper right")
 
     # Panel B: Whitened Strain Around Merger Event (t_merger +/- 0.5 s)
     t_rel = time_h1 - GPS_MERGER
     zoom_mask = (t_rel >= -0.5) & (t_rel <= 0.5)
 
-    axes[1].plot(t_rel[zoom_mask], white_h1[zoom_mask], color = "firebrick", lw = 0.8, alpha = 0.85, label = "H1 Whitened Strain")
-    axes[1].plot(t_rel[zoom_mask], white_l1[zoom_mask], color = "royalblue", lw = 0.8, alpha = 0.85, label = "L1 Whitened Strain")
-    axes[1].axvline(0.0, color = "black", linestyle = "--", lw = 1.0, alpha = 0.7, label = "GW150914 Merger")
+    axes[1].plot(t_rel[zoom_mask], white_h1[zoom_mask], color="firebrick", lw=0.8, alpha=0.85, label="H1 Whitened Strain")
+    axes[1].plot(t_rel[zoom_mask], white_l1[zoom_mask], color="royalblue", lw=0.8, alpha=0.85, label="L1 Whitened Strain")
+    axes[1].axvline(0.0, color="black", linestyle="--", lw=1.0, alpha=0.7, label="GW250114 Merger")
     axes[1].set_xlim(-0.5, 0.5)
     axes[1].set_xlabel("Time from Merger Event [s]")
     axes[1].set_ylabel(r"Whitened Strain [$\sigma$]")
     axes[1].set_title("B. Frequency-Whitened Time Series (Pre-Bandpass)")
-    axes[1].grid(True, linestyle = ":", alpha = 0.6)
-    axes[1].legend(loc = "upper right")
+    axes[1].grid(True, linestyle=":", alpha=0.6)
+    axes[1].legend(loc="upper right")
 
     out_file = figures_dir / "02_psd_and_whitening.png"
     print(f"\n[+] Saving plot to {out_file}...")
-    plt.savefig(out_file, dpi = 300, bbox_inches = "tight")
+    plt.savefig(out_file, dpi=300, bbox_inches="tight")
     print(f"[+] Saved {out_file} successfully!")
 
     plt.show()

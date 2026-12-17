@@ -17,7 +17,7 @@ G = 6.67430e-11
 C = 2.99792458e8
 M_SUN = 1.98847e30
 
-# Event parameters
+# Event parameters (GW250114)
 GPS_MERGER = 1420878141.2
 M1_DET = 36.6
 M2_DET = 35.1
@@ -33,7 +33,7 @@ def resolve_paths():
     )
     data_dir = project_root / "data"
     figures_dir = project_root / "figures"
-    figures_dir.mkdir(parents = True, exist_ok = True)
+    figures_dir.mkdir(parents=True, exist_ok=True)
     return data_dir, figures_dir
 
 
@@ -47,7 +47,7 @@ def load_strain(filepath):
     return time, strain, dt
 
 
-def generate_inspiral_template(m1_solar, m2_solar, n_samples, dt, f_low = 30.0):
+def generate_inspiral_template(m1_solar, m2_solar, n_samples, dt, f_low=30.0):
     # Step 4 helper: Synthesize time-domain Newtonian quadrupole chirp template.
     t_grid = np.arange(n_samples) * dt
 
@@ -56,7 +56,7 @@ def generate_inspiral_template(m1_solar, m2_solar, n_samples, dt, f_low = 30.0):
     m_total_kg = (m1_solar + m2_solar) * M_SUN
     f_isco = (C ** 3) / ((6.0 ** 1.5) * np.pi * G * m_total_kg)
 
-    # Extend slightly past Newtonian ISCO (~1.6x f_ISCO) to capture late-inspiral/plunge power
+    # Extend slightly past Newtonian ISCO (~1.8x f_ISCO) to capture late-inspiral/plunge power
     f_end = min(f_isco * 1.8, 250.0)
 
     tau_start = (5.0 / 256.0) * ((np.pi * f_low) ** (-8.0 / 3.0)) * (t_chirp ** (-5.0 / 3.0))
@@ -83,10 +83,10 @@ def generate_inspiral_template(m1_solar, m2_solar, n_samples, dt, f_low = 30.0):
     return h_template
 
 
-def compute_matched_filter_snr(strain, template, dt, f_low = 35.0, f_high = 350.0, seg_duration = 4.0):
+def compute_matched_filter_snr(strain, template, dt, f_low=35.0, f_high=350.0, seg_duration=4.0):
     """
     Execute complex Wiener matched filter in the frequency domain.
-    
+
     Returns:
         snr_abs: Magnitude of complex SNR time series |z(t)| / sigma_h
         snr_real: Real quadrature matched-filter SNR Re(z(t)) / sigma_h
@@ -99,16 +99,17 @@ def compute_matched_filter_snr(strain, template, dt, f_low = 35.0, f_high = 350.
     nperseg = int(seg_duration * fs)
     freqs_psd, psd = welch(
         strain,
-        fs = fs,
-        window = "hann",
-        nperseg = nperseg,
-        noverlap = nperseg // 2,
-        scaling = "density",
+        fs=fs,
+        window="hann",
+        nperseg=nperseg,
+        noverlap=nperseg // 2,
+        scaling="density",
     )
 
-    # 2. Compute FFTs in physical continuous Fourier units (multiply discrete FFT by dt)
+    # 2. Remove DC offset, taper edges, and compute FFTs in continuous Fourier units (* dt)
     full_freqs = np.fft.fftfreq(n_samples, d=dt)
-    data_fft = np.fft.fft(strain) * dt
+    strain_tapered = (strain - np.mean(strain)) * tukey(n_samples, alpha=0.1)
+    data_fft = np.fft.fft(strain_tapered) * dt
     tmpl_fft = np.fft.fft(template) * dt
     full_psd = np.interp(np.abs(full_freqs), freqs_psd, psd)
 
@@ -169,39 +170,39 @@ def main():
     print(f"Combined Network SNR:      {network_snr:.2f} sigma")
     print("-" * 54)
     print(f"Measured Arrival Delay:    {delay_ms:+.2f} ms (H1 - L1)")
-    print(f"Light-Travel Limit:        +/- 10.01 ms (3,002 km baseline)")
+    print("Light-Travel Limit:        +/- 10.01 ms (3,002 km baseline)")
     print("=" * 54)
 
     # 5. Diagnostic Visualization: Full 28s Background vs. Zoomed Coincidence Spike
-    fig, axes = plt.subplots(2, 1, figsize = (12, 7), constrained_layout = True)
+    fig, axes = plt.subplots(2, 1, figsize=(12, 7), constrained_layout=True)
 
     # Panel A: Wide view showing background Gaussian noise fluctuations vs. event peak
     wide_mask = (t_rel >= -14.0) & (t_rel <= 14.0)
-    axes[0].plot(t_rel[wide_mask], snr_h1_abs[wide_mask], color = "firebrick", lw = 0.8, alpha=0.85, label=f"H1 SNR (Peak = {peak_snr_h1:.1f})")
-    axes[0].plot(t_rel[wide_mask], snr_l1_abs[wide_mask], color = "royalblue", lw = 0.8, alpha=0.85, label=f"L1 SNR (Peak = {peak_snr_l1:.1f})")
-    axes[0].axhline(8.0, color = "black", linestyle = "--", lw = 0.9, alpha = 0.7, label = "Standard Detection Threshold (8.0)")
+    axes[0].plot(t_rel[wide_mask], snr_h1_abs[wide_mask], color="firebrick", lw=0.8, alpha=0.85, label=f"H1 SNR (Peak = {peak_snr_h1:.1f})")
+    axes[0].plot(t_rel[wide_mask], snr_l1_abs[wide_mask], color="royalblue", lw=0.8, alpha=0.85, label=f"L1 SNR (Peak = {peak_snr_l1:.1f})")
+    axes[0].axhline(8.0, color="black", linestyle="--", lw=0.9, alpha=0.7, label="Standard Detection Threshold (8.0)")
     axes[0].set_xlim(-14, 14)
     axes[0].set_ylabel("Matched Filter SNR")
     axes[0].set_title("A. Wiener Matched Filter SNR Time Series (28-Second Window)")
-    axes[0].grid(True, linestyle = ":", alpha=0.6)
-    axes[0].legend(loc = "upper right")
+    axes[0].grid(True, linestyle=":", alpha=0.6)
+    axes[0].legend(loc="upper right")
 
-    # Panel B: High-resolution zoom (+/- 0.05 s) resolving the ~7 ms inter-site delay
+    # Panel B: High-resolution zoom (+/- 0.05 s) resolving the inter-site delay
     zoom_mask = (t_rel >= -0.05) & (t_rel <= 0.05)
-    axes[1].plot(t_rel[zoom_mask] * 1000.0, snr_h1_abs[zoom_mask], color = "firebrick", lw = 1.6, label = "H1 |SNR| Envelope")
-    axes[1].plot(t_rel[zoom_mask] * 1000.0, snr_l1_abs[zoom_mask], color = "royalblue", lw = 1.6, label = "L1 |SNR| Envelope")
-    axes[1].axvline((t_det_h1 - GPS_MERGER) * 1000.0, color = "firebrick", linestyle = ":", lw = 1.1)
-    axes[1].axvline((t_det_l1 - GPS_MERGER) * 1000.0, color = "royalblue", linestyle = ":", lw = 1.1)
+    axes[1].plot(t_rel[zoom_mask] * 1000.0, snr_h1_abs[zoom_mask], color="firebrick", lw=1.6, label="H1 |SNR| Envelope")
+    axes[1].plot(t_rel[zoom_mask] * 1000.0, snr_l1_abs[zoom_mask], color="royalblue", lw=1.6, label="L1 |SNR| Envelope")
+    axes[1].axvline((t_det_h1 - GPS_MERGER) * 1000.0, color="firebrick", linestyle=":", lw=1.1)
+    axes[1].axvline((t_det_l1 - GPS_MERGER) * 1000.0, color="royalblue", linestyle=":", lw=1.1)
     axes[1].set_xlim(-50, 50)
     axes[1].set_xlabel("Time Relative to Trigger [ms]")
     axes[1].set_ylabel("Matched Filter SNR")
     axes[1].set_title(rf"B. Coincidence Timing Resolution ($\Delta t_{{H1 - L1}} = {delay_ms:+.2f}\,\mathrm{{ms}}$)")
-    axes[1].grid(True, linestyle = ":", alpha = 0.6)
-    axes[1].legend(loc = "upper right")
+    axes[1].grid(True, linestyle=":", alpha=0.6)
+    axes[1].legend(loc="upper right")
 
     out_file = figures_dir / "05_matched_filter_snr.png"
     print(f"\n[+] Saving plot to {out_file}...")
-    plt.savefig(out_file, dpi = 300, bbox_inches = "tight")
+    plt.savefig(out_file, dpi=300, bbox_inches="tight")
     print(f"[+] Saved {out_file} successfully!")
 
     plt.show()

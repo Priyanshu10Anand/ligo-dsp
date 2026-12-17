@@ -15,7 +15,7 @@ G = 6.67430e-11          # Gravitational constant [m^3 kg^-1 s^-2]
 C = 2.99792458e8         # Speed of light [m/s]
 M_SUN = 1.98847e30       # Solar mass [kg]
 
-# GW150914 canonical detector-frame parameters (includes cosmological redshift 1+z ~ 1.09)
+# GW250114 detector-frame parameters (includes cosmological redshift 1+z ~ 1.09)
 M1_DET = 36.6            # Detector-frame primary mass [M_sun]
 M2_DET = 35.1            # Detector-frame secondary mass [M_sun]
 SAMPLE_RATE = 4096       # Hz
@@ -30,7 +30,7 @@ def resolve_paths():
         else current_file.parent
     )
     figures_dir = project_root / "figures"
-    figures_dir.mkdir(parents = True, exist_ok = True)
+    figures_dir.mkdir(parents=True, exist_ok=True)
     return figures_dir
 
 
@@ -42,10 +42,10 @@ def compute_chirp_mass(m1_solar, m2_solar):
     return m_chirp_solar, t_chirp
 
 
-def generate_inspiral_template(m1_solar, m2_solar, duration = 32.0, fs = 4096, f_low = 30.0):
+def generate_inspiral_template(m1_solar, m2_solar, duration=32.0, fs=4096, f_low=30.0):
     """
     Synthesize a normalized Newtonian quadrupole inspiral chirp waveform.
-    
+
     Terminates at the Innermost Stable Circular Orbit (ISCO) frequency:
         f_ISCO = c^3 / (6^(3/2) * pi * G * M_total)
     """
@@ -105,14 +105,14 @@ def generate_inspiral_template(m1_solar, m2_solar, duration = 32.0, fs = 4096, f
 def main():
     figures_dir = resolve_paths()
 
-    # 1. Generate synthetic GW150914 inspiral template
-    print("[+] Synthesizing Newtonian quadrupole chirp template for GW150914...")
+    # 1. Generate synthetic GW250114 inspiral template
+    print("[+] Synthesizing Newtonian quadrupole chirp template for GW250114...")
     t_grid, h_template, f_inst, meta = generate_inspiral_template(
-        m1_solar = M1_DET,
-        m2_solar = M2_DET,
-        duration = 32.0,
-        fs = SAMPLE_RATE,
-        f_low = 30.0,
+        m1_solar=M1_DET,
+        m2_solar=M2_DET,
+        duration=32.0,
+        fs=SAMPLE_RATE,
+        f_low=30.0,
     )
 
     print("\n--- Analytical Chirp Template Parameters ---")
@@ -125,31 +125,31 @@ def main():
     t_rel = t_grid - meta["t_merger"]
     zoom_mask = (t_rel >= -0.35) & (t_rel <= 0.05)
 
-    fig, axes = plt.subplots(2, 1, figsize = (11, 7), sharex = True, constrained_layout = True)
+    fig, axes = plt.subplots(2, 1, figsize=(11, 7), sharex=True, constrained_layout=True)
 
     # Panel A: Time-domain synthesized strain waveform h(t)
-    axes[0].plot(t_rel[zoom_mask], h_template[zoom_mask], color = "darkmagenta", lw = 1.4, label = r"Quadrupole Template $h(t)$")
-    axes[0].axhline(0.0, color = "black", linestyle = ":", lw = 0.7)
+    axes[0].plot(t_rel[zoom_mask], h_template[zoom_mask], color="darkmagenta", lw=1.4, label=r"Quadrupole Template $h(t)$")
+    axes[0].axhline(0.0, color="black", linestyle=":", lw=0.7)
     axes[0].set_ylabel("Normalized Strain Amplitude")
     axes[0].set_title(rf"A. Synthetic Inspiral Chirp Template ($\mathcal{{M}}_{{\mathrm{{det}}}} = {meta['m_chirp_solar']:.1f}\,M_\odot$)")
-    axes[0].grid(True, linestyle = ":", alpha = 0.6)
-    axes[0].legend(loc = "upper left")
+    axes[0].grid(True, linestyle=":", alpha=0.6)
+    axes[0].legend(loc="upper left")
 
     # Panel B: Instantaneous frequency trajectory f(t)
     active_zoom = zoom_mask & (f_inst > 0)
-    axes[1].plot(t_rel[active_zoom], f_inst[active_zoom], color = "teal", lw = 2.0, label = r"Instantaneous Frequency $f_{\mathrm{gw}}(t)$")
-    axes[1].axhline(meta["f_isco"], color = "crimson", linestyle = "--", lw = 1.0, label = f"ISCO Cutoff ({meta['f_isco']:.1f} Hz)")
+    axes[1].plot(t_rel[active_zoom], f_inst[active_zoom], color="teal", lw=2.0, label=r"Instantaneous Frequency $f_{\mathrm{gw}}(t)$")
+    axes[1].axhline(meta["f_isco"], color="crimson", linestyle="--", lw=1.0, label=f"ISCO Cutoff ({meta['f_isco']:.1f} Hz)")
     axes[1].set_xlim(-0.35, 0.05)
     axes[1].set_ylim(20, meta["f_isco"] * 1.25)
     axes[1].set_xlabel("Time Relative to Merger [s]")
     axes[1].set_ylabel("Frequency [Hz]")
     axes[1].set_title("B. Frequency Sweep Trajectory (30 Hz → ISCO)")
-    axes[1].grid(True, linestyle = ":", alpha = 0.6)
-    axes[1].legend(loc = "upper left")
+    axes[1].grid(True, linestyle=":", alpha=0.6)
+    axes[1].legend(loc="upper left")
 
     out_file = figures_dir / "04_chirp_template.png"
     print(f"\n[+] Saving plot to {out_file}...")
-    plt.savefig(out_file, dpi = 300, bbox_inches = "tight")
+    plt.savefig(out_file, dpi=300, bbox_inches="tight")
     print(f"[+] Saved {out_file} successfully!")
 
     plt.show()
